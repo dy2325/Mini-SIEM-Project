@@ -1,0 +1,96 @@
+name: mini-siem
+
+services:
+  elasticsearch:
+    build:
+      context: ./elasticsearch
+    environment:
+      ES_JAVA_OPTS: "-Xms256m -Xmx256m"
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9200/_cluster/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    mem_limit: 2g
+  elasticsearch-init:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.3
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    volumes:
+      - ./elasticsearch/templates/mini-siem-aws-common.json:/templates/mini-siem-aws-common.json:ro
+    entrypoint: ["curl"]
+    command:
+      - "-fsS"
+      - "-X"
+      - "PUT"
+      - "http://elasticsearch:9200/_index_template/mini-siem-aws-common"
+      - "-H"
+      - "Content-Type: application/json"
+      - "--data-binary"
+      - "@/templates/mini-siem-aws-common.json"
+
+  kibana:
+    build:
+      context: ./kibana
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      TELEMETRY_ENABLED: "false"
+    ports:
+      - "127.0.0.1:5601:5601"
+    mem_limit: 1g
+  vector:
+    image: timberio/vector:0.51.0-debian
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    command: ["--config", "/etc/vector/vector.toml"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./vector.toml:/etc/vector/vector.toml:ro
+    environment:
+      VECTOR_LOG: info
+    restart: unless-stopped
+
+  logstash:
+    profiles: ["aws"]
+    build:
+      context: ./logstash
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+      elasticsearch-init:
+        condition: service_completed_successfully
+    environment:
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_ACCOUNT_ID: ${AWS_ACCOUNT_ID:?Set AWS_ACCOUNT_ID in .env}
+      S3_BUCKET_ALB: ${S3_BUCKET_ALB:?Set S3_BUCKET_ALB in .env}
+      S3_BUCKET_CLOUDTRAIL: ${S3_BUCKET_CLOUDTRAIL:?Set S3_BUCKET_CLOUDTRAIL in .env}
+      S3_BUCKET_RESOLVER: ${S3_BUCKET_RESOLVER:?Set S3_BUCKET_RESOLVER in .env}
+      S3_BUCKET_VPCFLOW: ${S3_BUCKET_VPCFLOW:?Set S3_BUCKET_VPCFLOW in .env}
+      S3_BUCKET_WAF: ${S3_BUCKET_WAF:?Set S3_BUCKET_WAF in .env}
+      RESOLVER_VPC_ID: ${RESOLVER_VPC_ID:?Set RESOLVER_VPC_ID in .env}
+      LS_JAVA_OPTS: "-Xms1g -Xmx1g"
+    volumes:
+      - logstash-data:/usr/share/logstash/data
+    mem_limit: 1536m
+
+  demo-logs:
+    image: busybox:1.37
+    profiles: ["demo"]
+    command: ["sh", "-c", "i=0; while true; do i=$$((i+1)); echo '{\"level\":\"info\",\"service\":\"demo-api\",\"message\":\"heartbeat\",\"sequence\":'$$i'}'; sleep 5; done"]
+    labels:
+      mini-siem.collect: "true"
+    restart: unless-stopped
+
+volumes:
+  elasticsearch-data:
+  logstash-data:

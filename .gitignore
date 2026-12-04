@@ -1,0 +1,27 @@
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Credentials and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs and backups
+*.log
+*.bak
+*.backup
+*before-*
+
+# Logstash sincedb
+sincedb*
+
+# Local GeoIP test pipeline (contains environment-specific settings)
+logstash/pipeline/waf-geoip-test.conf

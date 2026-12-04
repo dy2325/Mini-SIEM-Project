@@ -1,0 +1,15 @@
+- pipeline.id: mini-siem-waf
+  path.config: "/usr/share/logstash/pipeline/waf-s3.conf"
+  pipeline.workers: 1
+- pipeline.id: mini-siem-cloudtrail
+  path.config: "/usr/share/logstash/pipeline/cloudtrail.conf"
+  pipeline.workers: 1
+- pipeline.id: mini-siem-vpcflow
+  path.config: "/usr/share/logstash/pipeline/vpcflow.conf"
+  pipeline.workers: 1
+- pipeline.id: mini-siem-resolver
+  path.config: "/usr/share/logstash/pipeline/resolver.conf"
+  pipeline.workers: 1
+- pipeline.id: mini-siem-alb
+  path.config: "/usr/share/logstash/pipeline/alb.conf"
+  pipeline.workers: 1

@@ -1,0 +1,45 @@
+{
+  "index_patterns": [
+    "mini-siem-waf-20*",
+    "mini-siem-cloudtrail-20*",
+    "mini-siem-vpcflow-20*",
+    "mini-siem-resolver-20*",
+    "mini-siem-alb-20*"
+  ],
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0
+    },
+    "mappings": {
+      "properties": {
+        "@timestamp": {
+          "type": "date"
+        },
+	"source": {
+	  "properties": {
+	    "ip": {
+	      "type":"ip"
+	    }
+	  }
+        },
+        "event": {
+          "properties": {
+            "dataset": {
+              "type": "keyword"
+            },
+            "action": {
+              "type": "keyword"
+            },
+            "outcome": {
+              "type": "keyword"
+            },
+            "id": {
+              "type": "keyword"
+            }
+          }
+        }
+      }
+    }
+  }
+}
